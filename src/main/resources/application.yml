@@ -1,0 +1,137 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: webflux-orchestrator
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.orchestrator: INFO
+    root: INFO
+
+# ============================================================
+# Orchestration Configuration
+# ============================================================
+# Flows define a sequence of stages. Stages execute sequentially.
+# Within each stage, steps can run in PARALLEL or SEQUENTIAL mode.
+#
+# Flow structure:
+#   flow -> stages (sequential) -> steps (parallel or sequential)
+#
+# To reconfigure which calls are parallel vs sequential,
+# simply change the executionMode of a stage.
+# ============================================================
+
+orchestration:
+  flows:
+
+    # ---------------------------------------------------------
+    # Flow 1: User Dashboard - fetches user data from multiple sources
+    # Stage 1 (PARALLEL): Fetch user profile, orders, and notifications concurrently
+    # Stage 2 (SEQUENTIAL): Post analytics event after all data is fetched
+    # ---------------------------------------------------------
+    user-dashboard:
+      name: user-dashboard
+      description: "Aggregates user dashboard data from multiple services"
+      stages:
+        - name: "fetch-user-data"
+          executionMode: PARALLEL
+          stopOnError: false
+          steps:
+            - id: user-profile
+              url: http://localhost:8080/api/dummy/user?delayMs=500
+              method: GET
+              timeoutMs: 5000
+            - id: user-orders
+              url: http://localhost:8080/api/dummy/orders?delayMs=700
+              method: GET
+              timeoutMs: 5000
+            - id: user-notifications
+              url: http://localhost:8080/api/dummy/notifications?delayMs=300
+              method: GET
+              timeoutMs: 5000
+
+        - name: "fetch-preferences"
+          executionMode: SEQUENTIAL
+          stopOnError: true
+          steps:
+            - id: user-preferences
+              url: http://localhost:8080/api/dummy/preferences?delayMs=200
+              method: GET
+              timeoutMs: 3000
+
+        - name: "log-analytics"
+          executionMode: SEQUENTIAL
+          stopOnError: false
+          steps:
+            - id: analytics-event
+              url: http://localhost:8080/api/dummy/analytics
+              method: POST
+              timeoutMs: 3000
+              body:
+                event: "dashboard_loaded"
+                source: "orchestrator"
+
+    # ---------------------------------------------------------
+    # Flow 2: Sequential Pipeline - demonstrates strict sequential execution
+    # All steps execute one after another in order.
+    # ---------------------------------------------------------
+    sequential-pipeline:
+      name: sequential-pipeline
+      description: "Demonstrates sequential step execution"
+      stages:
+        - name: "step-by-step"
+          executionMode: SEQUENTIAL
+          stopOnError: true
+          steps:
+            - id: step-1-user
+              url: http://localhost:8080/api/dummy/user?delayMs=300
+              method: GET
+              timeoutMs: 5000
+            - id: step-2-orders
+              url: http://localhost:8080/api/dummy/orders?delayMs=300
+              method: GET
+              timeoutMs: 5000
+            - id: step-3-notifications
+              url: http://localhost:8080/api/dummy/notifications?delayMs=300
+              method: GET
+              timeoutMs: 5000
+            - id: step-4-preferences
+              url: http://localhost:8080/api/dummy/preferences?delayMs=300
+              method: GET
+              timeoutMs: 5000
+
+    # ---------------------------------------------------------
+    # Flow 3: Parallel Blast - all calls in parallel
+    # ---------------------------------------------------------
+    parallel-blast:
+      name: parallel-blast
+      description: "Fires all requests in parallel for maximum throughput"
+      stages:
+        - name: "all-at-once"
+          executionMode: PARALLEL
+          stopOnError: false
+          steps:
+            - id: call-user
+              url: http://localhost:8080/api/dummy/user?delayMs=500
+              method: GET
+              timeoutMs: 5000
+            - id: call-orders
+              url: http://localhost:8080/api/dummy/orders?delayMs=500
+              method: GET
+              timeoutMs: 5000
+            - id: call-notifications
+              url: http://localhost:8080/api/dummy/notifications?delayMs=500
+              method: GET
+              timeoutMs: 5000
+            - id: call-preferences
+              url: http://localhost:8080/api/dummy/preferences?delayMs=500
+              method: GET
+              timeoutMs: 5000
